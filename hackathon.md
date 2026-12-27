@@ -39,7 +39,7 @@ ran out on the production deployment. Added a diagnostic action for the deployme
 GitHub limits. Verified on production: commits fetched, then a clean
 insufficient-balance stop at the first Hedra call (`convex/lib/github.ts`, `convex/pipeline.ts`).
 
-### 2026-12-27 - see next commit
+### 2026-12-27 - a4a5fee
 First real end-to-end run on production: preset avatars generated with Flux.2 klein,
 then a public user's commits became a 20-second Omnihuman video stored in Convex
 storage and shown in the gallery. The voice track landed right at the 20-second cap,
