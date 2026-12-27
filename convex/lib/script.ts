@@ -1,9 +1,9 @@
 // Pure helpers for the standup script: prompt building, cleanup, and length limits.
 import { activityToBullets, type ActivitySummary } from "./summarize";
 
-/** About 2.6 spoken words per second for a calm delivery, so 46 words is roughly 18 seconds. */
+/** Real voice tracks ran about 2.4 words per second, so 40 words is roughly 16-17 seconds. */
 export const WORDS_PER_SECOND = 2.6;
-export const MAX_WORDS = 46;
+export const MAX_WORDS = 40;
 export const MAX_SECONDS = 20;
 
 export type ChatMessage = { role: "system" | "user"; content: string };

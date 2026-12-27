@@ -9,7 +9,7 @@ Built in one day for [Build Break](https://buildbreak.sh) week 2. It is a small 
 ## How it works
 
 1. **Fetch** – a Convex action reads the user's public commits and pull requests for the chosen day and the day before from the GitHub search API (no token needed; results are cached for 30 minutes to respect rate limits). If there is nothing recent, it looks at the past week.
-2. **Write** – the activity is summarised into a few bullets and sent to an open-weight LLM (`glm-5.3-flash`) through Hedra's OpenAI-compatible `POST /v3/chat/completions`. The script is cleaned and capped at about 46 words (under 20 seconds of speech).
+2. **Write** – the activity is summarised into a few bullets and sent to an open-weight LLM (`glm-5.3-flash`) through Hedra's OpenAI-compatible `POST /v3/chat/completions`. The script is cleaned and capped at about 40 words (under 20 seconds of speech).
 3. **Voice** – Hedra runs ElevenLabs Flash v2 text-to-speech.
 4. **Animate** – Hedra's Omnihuman 1.5 turns the voice track and an avatar image into a 720p talking video.
 5. **Store and show** – the audio and video are saved in Convex file storage. Every step updates the standup document, so the page's realtime query shows a live timeline. Finished standups appear in a public gallery.

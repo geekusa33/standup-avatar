@@ -23,3 +23,10 @@ Running notes for the Build Break week 2 build (2026-12-27, Pacific time).
 - Polling over webhooks: simpler, and Convex scheduled actions make it cheap.
 - Daily cap set to 3 on prod because each video costs about $3.
 - Placeholder preset images were staged (generated outside Hedra) so the UI works before the wallet is funded; `avatars:seed {"force": true}` replaces them with Hedra Flux.2 klein images once funded.
+
+## Progress log
+- 10:20 PT: app live on GitHub Pages; prod verified up to the Hedra call (402 handled, slot refunded).
+- 10:28 PT: Andrew funded the Hedra wallet with $20.
+- 10:30 PT: avatars:seed generated the 4 presets with Flux.2 klein ($0.044 total), replacing the staged placeholders.
+- 10:33 PT: first real standup (waynesutton, Marcus avatar): 19.8 s voice, 20.0 s 1248x704 video, total cost $3.22. Wallet now $16.74.
+- Voice ran ~2.4 words/s, so MAX_WORDS lowered to 40 to keep videos around 16-17 s (about $2.70 each).

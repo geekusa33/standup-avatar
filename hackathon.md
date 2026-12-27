@@ -13,7 +13,7 @@
 - **Auth:** none
 - **AI models:** glm-5.3-flash (Hedra chat completions), elevenlabs-flash-v2 (Hedra TTS), omnihuman-15 (Hedra video), flux2-klein-9b (Hedra images)
 - **Started:** 2026-12-27T18:21:18Z
-- **Last updated:** 2026-12-27T18:24:17Z
+- **Last updated:** 2026-12-27T18:36:00Z
 
 ## Partner evidence
 
@@ -38,3 +38,9 @@ Activity lookups now use only the GitHub search API, because the shared core API
 ran out on the production deployment. Added a diagnostic action for the deployment's
 GitHub limits. Verified on production: commits fetched, then a clean
 insufficient-balance stop at the first Hedra call (`convex/lib/github.ts`, `convex/pipeline.ts`).
+
+### 2026-12-27 - see next commit
+First real end-to-end run on production: preset avatars generated with Flux.2 klein,
+then a public user's commits became a 20-second Omnihuman video stored in Convex
+storage and shown in the gallery. The voice track landed right at the 20-second cap,
+so the script budget dropped from 46 to 40 words (`convex/lib/script.ts`).
