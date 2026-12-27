@@ -50,7 +50,7 @@ export async function fetchActivity(
   username: string,
   date: string,
   lookbackDays: number,
-): Promise<{ commits: RawCommit[]; pullRequests: RawPullRequest[] }> {
+): Promise<{ commits: RawCommit[]; pullRequests: RawPullRequest[]; avatarUrl: string | null; login: string }> {
   const from = shiftDate(date, -lookbackDays);
   const range = `${from}..${date}`;
   const commitUrl =
@@ -61,6 +61,10 @@ export async function fetchActivity(
     `&sort=updated&order=desc&per_page=20`;
 
   const [commitData, prData] = await Promise.all([getJson(commitUrl), getJson(prUrl)]);
+
+  const firstAuthor = (commitData.items ?? []).find((i: any) => i.author?.login)?.author;
+  const avatarUrl: string | null = firstAuthor?.avatar_url ?? null;
+  const login: string = firstAuthor?.login ?? username;
 
   const commits: RawCommit[] = (commitData.items ?? []).map((item: any) => ({
     repo: item.repository?.full_name ?? "unknown/unknown",
@@ -78,5 +82,5 @@ export async function fetchActivity(
     date: String(item.updated_at ?? item.created_at ?? ""),
   }));
 
-  return { commits, pullRequests };
+  return { commits, pullRequests, avatarUrl, login };
 }

@@ -6,7 +6,7 @@ import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery, type ActionCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { activitySummary, standupStatus } from "./schema";
-import { GitHubError, assertUserExists, fetchActivity } from "./lib/github";
+import { GitHubError, fetchActivity } from "./lib/github";
 import { summarizeActivity, type ActivitySummary } from "./lib/summarize";
 import { MAX_SECONDS, buildScriptPrompt, cleanScript, countWords, fallbackScript } from "./lib/script";
 import {
@@ -145,14 +145,15 @@ async function getSummary(ctx: ActionCtx, s: Doc<"standups">): Promise<{ summary
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
     return { summary: cached.summary as ActivitySummary, avatarUrl: cached.githubAvatarUrl };
   }
-  const user = await assertUserExists(s.username);
-  let { commits, pullRequests } = await fetchActivity(user.login, s.date, 1);
-  if (commits.length === 0 && pullRequests.length === 0) {
-    ({ commits, pullRequests } = await fetchActivity(user.login, s.date, 7));
+  // Search API only (it has its own rate limit, separate from the core API that shared IPs exhaust).
+  let activity = await fetchActivity(s.username, s.date, 1);
+  if (activity.commits.length === 0 && activity.pullRequests.length === 0) {
+    activity = await fetchActivity(s.username, s.date, 7);
   }
-  const summary = summarizeActivity(user.login, s.date, commits, pullRequests);
-  await ctx.runMutation(internal.pipeline.writeCache, { key, summary, githubAvatarUrl: user.avatarUrl ?? undefined });
-  return { summary, avatarUrl: user.avatarUrl ?? undefined };
+  const summary = summarizeActivity(activity.login, s.date, activity.commits, activity.pullRequests);
+  const avatarUrl = activity.avatarUrl ?? undefined;
+  await ctx.runMutation(internal.pipeline.writeCache, { key, summary, githubAvatarUrl: avatarUrl });
+  return { summary, avatarUrl };
 }
 
 export const start = internalAction({
@@ -315,5 +316,15 @@ export const balance = internalAction({
   handler: async () => {
     if (isMockMode()) return { mock: true };
     return await getBalance();
+  },
+});
+
+// Diagnostic: which GitHub limits does this deployment see? npx convex run pipeline:githubLimits
+export const githubLimits = internalAction({
+  args: {},
+  handler: async () => {
+    const res = await fetch("https://api.github.com/rate_limit", { headers: { "User-Agent": "standup-avatar" } });
+    const body = await res.json();
+    return { core: body.resources?.core, search: body.resources?.search };
   },
 });
