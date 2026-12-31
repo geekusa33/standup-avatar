@@ -32,7 +32,7 @@ Omnihuman is billed per second of video, so the app is careful with the wallet:
 
 ### Avatars
 
-Four preset avatars, each paired with a premade ElevenLabs voice. Preset images are generated once with Hedra's Flux.2 klein image model (`npx convex run avatars:seed`) and kept in Convex storage. Visitors can also upload their own front-facing photo.
+Four preset avatars, each paired with a premade ElevenLabs voice. Preset images are generated once with Hedra's Flux.2 klein image model (`npx convex run avatars:seed`) and kept in Convex storage. Visitors choose Ada, Marcus, Priya or Bolt. The public demo does not accept photo uploads.
 
 ## Stack
 
@@ -50,14 +50,16 @@ npx convex env set HEDRA_API_KEY <your v3 key>   # or HEDRA_MOCK=1 to skip all H
 npx convex env set SENTRY_DSN <optional dsn>
 npx convex run avatars:seed                      # about 4 cents of images
 npm run dev
-npm test                  # unit tests for the commit summariser and script prompt
+npm test                  # script, activity and preset-only regression tests
 ```
 
 Server environment variables: `HEDRA_API_KEY`, `HEDRA_MOCK`, `DAILY_CAP` (default 5), `MAX_VIDEO_COST_USD` (default 3.5), `GENERATION_ENABLED`, `SENTRY_DSN`, `GITHUB_TOKEN` (optional, raises GitHub limits). Browser: `VITE_CONVEX_URL`, `VITE_SENTRY_DSN`.
 
 ## Privacy
 
-Only public GitHub data is read. Nothing is posted to GitHub. Videos are AI generated and labelled as such; please only upload a photo of yourself.
+The app reads public GitHub activity and never posts to GitHub. Hedra processes the activity summary, script and preset avatar to make an AI-generated video. Finished standups appear with the GitHub username in the public gallery.
+
+The preset-only rule applies to new standups. It does not delete old media, revoke existing links or change gallery visibility. Deploy the Convex changes as well as the frontend: publishing GitHub Pages alone does not disable uploads on the server.
 
 ## AI assistance
 

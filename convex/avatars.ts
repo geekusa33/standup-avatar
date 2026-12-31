@@ -3,13 +3,13 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation, query } from "./_generated/server";
-import { PRESETS, VOICES } from "./lib/presets";
+import { isPresetSlug, PRESETS, VOICES } from "./lib/presets";
 import { IMAGE_MODEL, estimate, getJob, isMockMode, submit } from "./lib/hedra";
 
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    const rows = await ctx.db.query("avatars").take(20);
+    const rows = (await ctx.db.query("avatars").take(20)).filter((a) => isPresetSlug(a.slug));
     rows.sort((a, b) => a.order - b.order);
     return await Promise.all(
       rows.map(async (a) => ({

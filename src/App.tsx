@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { ConvexError } from "convex/values";
 import * as Sentry from "@sentry/react";
@@ -69,7 +69,7 @@ export default function App() {
       <footer className="foot">
         <p>
           Built for <a href="https://buildbreak.sh" target="_blank" rel="noreferrer">Build Break</a> with Convex and Hedra.
-          Only public GitHub data is used. Videos are AI generated.{" "}
+          The app reads public GitHub activity. Videos are AI generated.{" "}
           <a href="https://github.com/geekusa33/standup-avatar" target="_blank" rel="noreferrer">Source on GitHub</a>.
         </p>
       </footer>
@@ -79,40 +79,28 @@ export default function App() {
 
 function CreateForm({ onCreated }: { onCreated: (id: Id<"standups">) => void }) {
   const avatars = useQuery(api.avatars.list);
-  const voices = useQuery(api.avatars.voices);
   const quota = useQuery(api.standups.quota, { day: new Date().toISOString().slice(0, 10) });
   const create = useMutation(api.standups.create);
-  const generateUploadUrl = useMutation(api.standups.generateUploadUrl);
 
   const [username, setUsername] = useState("");
   const [date, setDate] = useState(localDate());
   const [avatarSlug, setAvatarSlug] = useState("ada");
-  const [upload, setUpload] = useState<File | null>(null);
-  const [voiceId, setVoiceId] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const preview = useMemo(() => (upload ? URL.createObjectURL(upload) : null), [upload]);
+
+  const avatarReady = avatars?.some((a) => a.slug === avatarSlug && a.imageUrl);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!avatarReady || busy || quota?.paused) return;
     setError(null);
     setBusy(true);
     try {
-      let uploadedImageId: Id<"_storage"> | undefined;
-      if (upload) {
-        if (upload.size > 5_000_000) throw new ConvexError("Please use a photo under 5 MB.");
-        const url = await generateUploadUrl({ sessionId: sessionId() });
-        const res = await fetch(url, { method: "POST", headers: { "Content-Type": upload.type }, body: upload });
-        if (!res.ok) throw new ConvexError("The photo upload failed. Please try again.");
-        uploadedImageId = (await res.json()).storageId;
-      }
       const id = await create({
         username,
         date,
         sessionId: sessionId(),
-        avatarSlug: uploadedImageId ? undefined : avatarSlug,
-        uploadedImageId,
-        voiceId: voiceId || undefined,
+        avatarSlug,
       });
       onCreated(id);
     } catch (err) {
@@ -151,8 +139,9 @@ function CreateForm({ onCreated }: { onCreated: (id: Id<"standups">) => void }) 
             <button
               type="button"
               key={a.slug}
-              className={`avatar ${!upload && avatarSlug === a.slug ? "selected" : ""}`}
-              onClick={() => { setUpload(null); setAvatarSlug(a.slug); }}
+              className={`avatar ${avatarSlug === a.slug ? "selected" : ""}`}
+              aria-pressed={avatarSlug === a.slug}
+              onClick={() => setAvatarSlug(a.slug)}
               disabled={!a.imageUrl}
             >
               {a.imageUrl ? <img src={a.imageUrl} alt="" loading="lazy" /> : <div className="ph" />}
@@ -160,30 +149,21 @@ function CreateForm({ onCreated }: { onCreated: (id: Id<"standups">) => void }) 
               <small>{a.blurb}</small>
             </button>
           ))}
-          <label className={`avatar upload ${upload ? "selected" : ""}`}>
-            {preview ? <img src={preview} alt="" /> : <div className="ph plus">+</div>}
-            <strong>Your photo</strong>
-            <small>Front-facing, under 5 MB</small>
-            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setUpload(e.target.files?.[0] ?? null)} hidden />
-          </label>
         </div>
-        {upload && (
-          <label className="field voice">
-            <span>Voice for your photo</span>
-            <select value={voiceId} onChange={(e) => setVoiceId(e.target.value)}>
-              <option value="">Jessica (default)</option>
-              {(voices ?? []).map((v) => (
-                <option key={v.id} value={v.id}>{v.name}, {v.description}</option>
-              ))}
-            </select>
-          </label>
-        )}
       </fieldset>
+
+      <p className="notice" id="sharing-notice">
+        Hedra generates the video. The GitHub username and finished standup appear in the public gallery.
+      </p>
 
       {error && <p className="error" role="alert">{error}</p>}
 
       <div className="actions">
-        <button className="primary" disabled={busy || !username || quota?.paused}>
+        <button
+          className="primary"
+          aria-describedby="sharing-notice"
+          disabled={busy || !username || !avatarReady || quota?.paused}
+        >
           {busy ? "Starting…" : "Make my standup"}
         </button>
         {quota && (

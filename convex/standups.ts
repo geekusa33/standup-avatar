@@ -4,7 +4,7 @@ import { components, internal } from "./_generated/api";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { USERNAME_PATTERN } from "./lib/github";
-import { VOICE_IDS } from "./lib/presets";
+import { isPresetSlug, VOICE_IDS } from "./lib/presets";
 import { isMockMode } from "./lib/hedra";
 
 // Guard rails so strangers cannot drain the Hedra wallet.
@@ -13,8 +13,6 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   perSession: { kind: "token bucket", rate: 2, period: HOUR, capacity: 2 },
   // Across everyone, at most three new standups every ten minutes.
   globalBurst: { kind: "fixed window", rate: 3, period: 10 * MINUTE },
-  // Avatar uploads per session.
-  uploads: { kind: "token bucket", rate: 5, period: HOUR, capacity: 3 },
 });
 
 const ACTIVE: Doc<"standups">["status"][] = ["queued", "fetching", "writing", "voicing", "animating"];
@@ -42,7 +40,6 @@ export const create = mutation({
     date: v.string(),
     sessionId: v.string(),
     avatarSlug: v.optional(v.string()),
-    uploadedImageId: v.optional(v.id("_storage")),
     voiceId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -53,27 +50,12 @@ export const create = mutation({
     if (args.sessionId.length < 8 || args.sessionId.length > 80) throw new ConvexError("Invalid session.");
     if (process.env.GENERATION_ENABLED === "0") throw new ConvexError("New standups are paused right now. The gallery still works.");
 
-    // Avatar and voice.
-    let avatarId: Doc<"avatars">["_id"] | undefined;
-    let voiceId: string;
-    if (args.uploadedImageId) {
-      const meta = await ctx.db.system.get(args.uploadedImageId);
-      if (!meta) throw new ConvexError("The uploaded photo was not found. Please upload it again.");
-      if (meta.size > 5_000_000) throw new ConvexError("Please use a photo under 5 MB.");
-      if (meta.contentType && !/^image\/(png|jpe?g|webp)$/.test(meta.contentType)) {
-        throw new ConvexError("Please upload a PNG, JPEG or WebP photo.");
-      }
-      voiceId = args.voiceId && VOICE_IDS.includes(args.voiceId) ? args.voiceId : VOICE_IDS[0]!;
-    } else {
-      const avatar = await ctx.db
-        .query("avatars")
-        .withIndex("by_slug", (q) => q.eq("slug", args.avatarSlug ?? "ada"))
-        .unique();
-      if (!avatar) throw new ConvexError("Please pick an avatar.");
-      if (!avatar.imageId) throw new ConvexError("That avatar is still being prepared. Please pick another one.");
-      avatarId = avatar._id;
-      voiceId = args.voiceId && VOICE_IDS.includes(args.voiceId) ? args.voiceId : avatar.voiceId;
-    }
+    // The argument validator rejects legacy photo IDs, even alongside a valid slug.
+    const slug = args.avatarSlug ?? "ada";
+    if (!isPresetSlug(slug)) throw new ConvexError("Please pick a preset avatar.");
+    const avatar = await ctx.db.query("avatars").withIndex("by_slug", (q) => q.eq("slug", slug)).unique();
+    if (!avatar?.imageId) throw new ConvexError("That avatar is still being prepared. Please pick another one.");
+    const voiceId = args.voiceId && VOICE_IDS.includes(args.voiceId) ? args.voiceId : avatar.voiceId;
 
     // Wallet protection: concurrency, daily cap, then rate limits (which roll back if we throw).
     let active = 0;
@@ -99,8 +81,7 @@ export const create = mutation({
     const id = await ctx.db.insert("standups", {
       username,
       date: args.date,
-      avatarId,
-      uploadedImageId: args.uploadedImageId,
+      avatarId: avatar._id,
       voiceId,
       sessionId: args.sessionId,
       status: "queued",
@@ -110,15 +91,6 @@ export const create = mutation({
     });
     await ctx.scheduler.runAfter(0, internal.pipeline.start, { id });
     return id;
-  },
-});
-
-export const generateUploadUrl = mutation({
-  args: { sessionId: v.string() },
-  handler: async (ctx, { sessionId }) => {
-    const ok = await rateLimiter.limit(ctx, "uploads", { key: sessionId });
-    if (!ok.ok) throw new ConvexError("Too many uploads. Please wait a few minutes.");
-    return await ctx.storage.generateUploadUrl();
   },
 });
 

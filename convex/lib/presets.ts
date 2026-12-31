@@ -51,3 +51,7 @@ export const PRESETS = [
     order: 4,
   },
 ] as const;
+
+export function isPresetSlug(slug: string): boolean {
+  return PRESETS.some((preset) => preset.slug === slug);
+}
